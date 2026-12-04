@@ -42,6 +42,14 @@ Drag a row by its header, or a group by its name, to put it above or below anoth
 
 Point at the header of a row, or at the name of a group, and click **Delete** to delete all its videos at once, the watched ones too, even when they are hidden. The page asks you to confirm first, and tells you how many videos go. A video that is also in other sections leaves them too, since it is deleted from your list.
 
+## Searching
+
+Type words in **Search your videos**, beside **Hide watched**, to find a video again: the page then shows the videos found, in place of the rows, with their tags. Watched videos are found too, even when **Hide watched** is on.
+
+A video is found when each word you type is in its title, its channel, its tags or your note. Case and accents do not matter: `resume` finds **Résumé**. The start of a word is enough, `jaz` finds **Jazz**, and a typo is forgiven in a word of 4 letters or more, two from 8 letters on. The best matches come first: a word in the title counts more than one in the channel or the tags, and those more than one in your note.
+
+Empty the field, with its **×** or **Escape**, to see the rows again. Adding a video empties it too, so that you see where it went. A link pasted in the search field is searched for, not added.
+
 ## Watching
 
 Click the thumbnail or the title of a video to open it on YouTube, in a new tab. Videos play on YouTube rather than in Tessello: Tessello does not let a Module embed another site's page, not even YouTube's player.

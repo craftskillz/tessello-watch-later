@@ -7,9 +7,17 @@
   let {
     video,
     highlighted = false,
+    showTags = false,
     onToggleWatched,
     onDetails,
-  }: { video: Video; highlighted?: boolean; onToggleWatched: (video: Video) => void; onDetails: (video: Video) => void } = $props();
+  }: {
+    video: Video;
+    highlighted?: boolean;
+    /** In the search results, which are not in rows, the card says which tags the video has. */
+    showTags?: boolean;
+    onToggleWatched: (video: Video) => void;
+    onDetails: (video: Video) => void;
+  } = $props();
 
   const href = $derived(watchUrl(video));
   const fetching = $derived(status.fetching.includes(video.videoId));
@@ -43,6 +51,13 @@
   {/if}
   {#if video.channel}
     <p class="wl-channel">{video.channel}</p>
+  {/if}
+  {#if showTags && video.tags.length}
+    <ul class="wl-tags" aria-label={t("tags")}>
+      {#each video.tags as tag (tag)}
+        <li>{tag}</li>
+      {/each}
+    </ul>
   {/if}
   <p class="wl-meta">
     <time datetime={video.addedAt} title={new Date(video.addedAt).toLocaleString()}>{relativeTime(video.addedAt, Date.now())}</time>
@@ -149,6 +164,22 @@
     margin: 0;
     color: var(--muted);
     font-size: 12px;
+  }
+  .wl-tags {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .wl-tags li {
+    padding: 0 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-size: 11px;
+    overflow-wrap: anywhere;
   }
   .wl-meta {
     display: flex;

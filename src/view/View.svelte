@@ -4,6 +4,7 @@
   import { droppedText } from "../lib/drop.ts";
   import { add, load, markToWatch, markWatched, removeAll, setCollapsed, setHideWatched, settings, status, videos } from "../lib/store.svelte.ts";
   import { allTags, holdsVideo, sectionVideos, shelfKey, shelves, type Video, withTag } from "../lib/videos.ts";
+  import { search } from "../lib/search.ts";
   import { ask, pending } from "../lib/confirmation.svelte.ts";
   import { movesInView } from "../lib/moving.svelte.ts";
   import ConfirmDialog from "./ConfirmDialog.svelte";
@@ -15,6 +16,9 @@
   import WatchedDialog from "./WatchedDialog.svelte";
 
   let url = $state("");
+  /** What the User searches for: while it holds a word, the View shows the videos found instead of the rows. */
+  let query = $state("");
+  const found = $derived(search(videos.list, query));
   const shown = $derived(shelves(settings.hideWatched ? videos.list.filter((video) => !video.watched) : videos.list, settings.order, settings.sections));
   const isCollapsed = (group: string) => settings.collapsed.some((other) => other.toLowerCase() === group.toLowerCase());
   /** The tags put on the videos added next, kept until the View is closed. */
@@ -51,6 +55,8 @@
     if (!found && ignored) void say(t("not_youtube"));
     else if (found + ignored > 1) void say(t("added_summary", { added: added.length, existing: existing.length, ignored }));
     else if (existing.length) void say(t("already_there"));
+    // A video added or already there is shown in its row, which the search would hide.
+    if (found) query = "";
     if (existing.length) void show(existing);
     return found > 0;
   }
@@ -135,7 +141,7 @@
   function pasteInPage(event: ClipboardEvent) {
     const target = event.target as HTMLElement | null;
     if (dialogOpen) return;
-    if (target?.closest("input[type=text], textarea, [contenteditable]")) return;
+    if (target?.closest("input[type=text], input[type=search], textarea, [contenteditable]")) return;
     if (addText(event.clipboardData?.getData("text/plain") ?? "")) event.preventDefault();
   }
 
@@ -175,7 +181,7 @@
       if (!target?.closest("textarea")) event.preventDefault();
       return;
     }
-    if (target?.closest("input[type=text]") && !holdsVideo(text)) return;
+    if (target?.closest("input[type=search]") || (target?.closest("input[type=text]") && !holdsVideo(text))) return;
     event.preventDefault();
     if (text.trim()) addText(text);
     else if (status.loaded) void say(t("not_youtube"));
@@ -206,10 +212,14 @@
         onRemove={(tag) => (newTags = newTags.filter((other) => other !== tag))}
       />
     </div>
-    <label class="wl-switch">
-      <input type="checkbox" checked={settings.hideWatched} onchange={(event) => setHideWatched(event.currentTarget.checked)} />
-      {t("hide_watched")}
-    </label>
+    <div class="wl-toolbar">
+      <!-- What is typed or pasted in the search field is searched, never added, even a YouTube URL. -->
+      <input type="search" class="wl-search" autocomplete="off" aria-label={t("search_label")} placeholder={t("search_label")} bind:value={query} />
+      <label class="wl-switch">
+        <input type="checkbox" checked={settings.hideWatched} onchange={(event) => setHideWatched(event.currentTarget.checked)} />
+        {t("hide_watched")}
+      </label>
+    </div>
     <p class="wl-notice" role="status">
       {notice}
       {#if notice && undo}
@@ -219,15 +229,30 @@
     {#if status.saveError}
       <p class="wl-banner" role="alert">{status.saveError}</p>
     {/if}
-    {#if shown.length}
-      {#snippet card(video: Video)}
-        <VideoCard
-          {video}
-          highlighted={highlighted.includes(video.videoId)}
-          onToggleWatched={toggleWatched}
-          onDetails={(video) => (detailsId = video.videoId)}
-        />
-      {/snippet}
+    {#snippet card(video: Video, showTags = false)}
+      <VideoCard
+        {video}
+        {showTags}
+        highlighted={highlighted.includes(video.videoId)}
+        onToggleWatched={toggleWatched}
+        onDetails={(video) => (detailsId = video.videoId)}
+      />
+    {/snippet}
+    {#if found}
+      <!-- Watched videos are found too, whether Hide watched is on or not: a search looks for a video, seen or not. -->
+      <section class="wl-results" aria-label={t("search_label")}>
+        <p class="wl-count" role="status">
+          {found.length ? (found.length === 1 ? t("search_results_one") : t("search_results", { count: found.length })) : t("search_none", { query: query.trim() })}
+        </p>
+        {#if found.length}
+          <ul class="wl-found">
+            {#each found as video (video.videoId)}
+              <li>{@render card(video, true)}</li>
+            {/each}
+          </ul>
+        {/if}
+      </section>
+    {:else if shown.length}
       {#each shown as shelf (shelfKey(shelf))}
         {#if shelf.kind === "group"}
           {@const collapsed = isCollapsed(shelf.group)}
@@ -283,8 +308,40 @@
   .wl-new-tags {
     margin-top: -8px;
   }
+  .wl-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+  }
+  .wl-search {
+    flex: 1 1 240px;
+    max-width: 420px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+  }
+  .wl-search:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+  .wl-count {
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .wl-found {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 12px;
+  }
   .wl-switch {
-    align-self: flex-start;
     display: flex;
     align-items: center;
     gap: 6px;
